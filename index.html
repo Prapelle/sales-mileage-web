@@ -177,7 +177,11 @@ async function flush() {
         res = await fetch(API + op.path, { method: op.method, headers, body });
       } catch { break; }                                   // ออฟไลน์/เครือข่ายล้ม: เก็บไว้ลองใหม่
       if (res.status === 401) { expire(); break; }
-      if (res.status >= 500 || res.status === 429) break;  // ฝั่งเซิร์ฟเวอร์มีปัญหา: ลองใหม่ภายหลัง
+      if (res.status >= 500 || res.status === 429) {         // ฝั่งเซิร์ฟเวอร์มีปัญหา: ลองใหม่ภายหลัง แต่แสดงสาเหตุให้เห็น
+        const e = await res.json().catch(() => ({}));
+        S.srvErr = `${op.method} ${op.path.replace(/[0-9a-f-]{20,}/g, ':id')} → ${res.status} ${e.error || ''} ${e.detail || ''}`.trim();
+        break;
+      }
       if (!res.ok && !(op.method === 'DELETE' && res.status === 404 && /^\/trips\/[\w-]+$/.test(op.path))) { // 4xx: ล้มเหลวถาวร แจ้งผู้ใช้ (ลบร่างที่ไม่เคยขึ้นเซิร์ฟเวอร์ = ปกติ)
         const e = await res.json().catch(() => ({}));
         S.failures.push({ msg: ERR[e.error] || e.error || 'ส่งข้อมูลไม่สำเร็จ', date: S.trips[op.tripId]?.trip_date, at: Date.now() });
@@ -620,8 +624,9 @@ function renderHome() {
   const done = all.filter((t) => t.trip_date.startsWith(month) && t.status !== 'draft' && t.approved_km != null);
   const sumKm = done.reduce((a, t) => a + (t.approved_km || 0), 0), sumAmt = done.reduce((a, t) => a + (t.amount_satang || 0), 0);
   const todayTrip = all.find((t) => t.trip_date === today);
+  const srv = S.srvErr && S.pending ? `<div class="banner bad">เซิร์ฟเวอร์ตอบผิดพลาด (ระบบจะลองส่งใหม่): ${esc(S.srvErr)}</div>` : '';
   const fails = S.failures.map((f, i) => `<div class="banner bad">ส่งข้อมูลไม่สำเร็จ${f.date ? ' (' + fmtDate(f.date) + ')' : ''}: ${esc(f.msg)} <button class="ghost" data-act="dismiss" data-i="${i}">ปิด</button></div>`).join('');
-  app.innerHTML = `${bar('เบิกค่าเดินทาง')}${fails}
+  app.innerHTML = `${bar('เบิกค่าเดินทาง')}${srv}${fails}
   <div class="row" style="margin-bottom:12px"><div class="sp"><b>${esc(S.session.user.name)}</b><div class="mut">${esc(S.session.user.email)}</div></div><button class="ghost" data-act="logout">ออก</button></div>
   ${isReviewer() ? '<a class="btn" href="#/review" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px">ตรวจและจ่าย</a>' : ''}
   ${S.session.user.role === 'admin' ? '<a class="btn sec" href="#/projects" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px">โครงการ / lead และ Google Maps (Admin)</a>' : ''}
