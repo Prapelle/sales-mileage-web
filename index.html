@@ -903,7 +903,11 @@ const actions = {
     if (odo === null) return toast('กรอกเลขไมล์ให้ถูกต้อง');
     if (odo < t.start_odometer) return toast('เลขไมล์สิ้นสุดน้อยกว่าเลขไมล์เริ่มต้น');
     const dist = odo - t.start_odometer;
-    if (!confirm(`ระยะทางวันนี้ ${dist.toLocaleString('th-TH')} กม.${dist > 500 ? ' (มากกว่า 500 กม. ตรวจเลขไมล์อีกครั้ง)' : ''}\nส่งตรวจใช่ไหม? ส่งแล้วแก้ไขเองไม่ได้`)) return;
+    // ไม่ใช้ confirm() ของเบราว์เซอร์ (บางเครื่อง/PWA บล็อกแล้วไม่ขึ้นอะไรเลย) ใช้แตะซ้ำเพื่อยืนยันแทน
+    if (el.dataset.armed !== String(odo)) {
+      el.dataset.armed = String(odo); el.textContent = `ระยะ ${dist.toLocaleString('th-TH')} กม.${dist > 500 ? ' (>500 ตรวจไมล์อีกครั้ง)' : ''} — แตะอีกครั้งเพื่อส่งตรวจ (แก้เองไม่ได้)`;
+      toast('แตะปุ่มอีกครั้งเพื่อยืนยันส่งตรวจ'); return;
+    }
     el.disabled = true;
     const gps = S.gps || (S.gpsP ? await S.gpsP : null);
     t.end_odometer = odo; t.status = 'submitted'; t.sync = 'pending'; t.actual_km = dist; t.approved_km = dist; t.photos = { ...t.photos, end: true };
@@ -915,7 +919,9 @@ const actions = {
 };
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
-  if (el && actions[el.dataset.act]) actions[el.dataset.act](el);
+  if (el && actions[el.dataset.act]) {
+    Promise.resolve().then(() => actions[el.dataset.act](el)).catch((err) => { console.error(err); el.disabled = false; toast('เกิดข้อผิดพลาด: ' + (err && err.message ? err.message : err)); });
+  }
 });
 window.addEventListener('hashchange', render);
 window.addEventListener('online', () => { flush().then(syncHome); render(); });
