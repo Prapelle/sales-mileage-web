@@ -189,7 +189,7 @@ async function flush() {
       await obDel(op.seq); touched.add(op.tripId);
     }
   } finally {
-    flushing = false; await refreshPending();
+    flushing = false; await refreshPending(); if (!S.pending) S.srvErr = null;
     for (const id of touched) { if (!(await hasPending(id))) await refreshTrip(id).catch(() => {}); }
     await saveFailures(); await saveTrips(); render();
   }
