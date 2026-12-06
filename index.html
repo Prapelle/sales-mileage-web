@@ -344,7 +344,9 @@ function loadMapsJs() {
   mapsJs = new Promise((res, rej) => {
     const sc = document.createElement('script');
     sc.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(CONFIG.MAPS_BROWSER_KEY) + '&v=weekly&loading=async&language=th&region=TH';
-    sc.async = true; sc.onload = () => res(); sc.onerror = () => { mapsJs = null; rej(new Error('โหลดสคริปต์ Google Maps ไม่ได้ (เครือข่ายหรือโปรแกรมบล็อกโฆษณา)')); };
+    sc.async = true;
+    // loading=async: onload ยิงก่อน importLibrary พร้อมใช้ ต้องรอจนมีฟังก์ชันจริง
+    sc.onload = () => { const t0 = Date.now(); (function w() { if (typeof window.google?.maps?.importLibrary === 'function') return res(); if (Date.now() - t0 > 10000) { mapsJs = null; return rej(new Error('Google Maps โหลดไม่เสร็จ ลองใหม่อีกครั้ง')); } setTimeout(w, 50); })(); }; sc.onerror = () => { mapsJs = null; rej(new Error('โหลดสคริปต์ Google Maps ไม่ได้ (เครือข่ายหรือโปรแกรมบล็อกโฆษณา)')); };
     document.head.appendChild(sc);
   });
   return mapsJs;
