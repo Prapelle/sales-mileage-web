@@ -109,13 +109,14 @@ const STATUS = {
   draft: ['ร่าง', ''], submitted: ['รอ Admin ตรวจ', 'warn'], returned: ['ส่งกลับให้แก้ไข', 'bad'],
   admin_approved: ['Admin ตรวจแล้ว', 'ok'], manager_approved: ['ผู้จัดการอนุมัติ', 'ok'], paid: ['จ่ายแล้ว', 'ok'],
 };
+const purposeText = (code, other) => (code === 'other' && other ? 'อื่น ๆ: ' + other : (PURPOSES[code] || ''));
 const PURPOSES = { visit: 'เข้าพบ', present: 'นำเสนอ', followup: 'ติดตาม', deliver: 'ส่งเอกสาร/ของ', other: 'อื่น ๆ' };
 const ERR = {
   photos_required: 'ต้องมีภาพเลขไมล์ทั้งต้นวันและปลายวัน', end_less_than_start: 'เลขไมล์สิ้นสุดน้อยกว่าเลขไมล์เริ่มต้น',
   trip_exists_for_date: 'วันนี้มีรายการอยู่แล้วในระบบ', trip_locked: 'รายการนี้ส่งตรวจแล้ว แก้ไขไม่ได้',
   date_too_old: 'วันที่เก่าเกินกำหนด', date_in_future: 'วันที่เป็นอนาคต', project_not_found: 'ไม่พบโครงการนี้',
   invalid_odometer: 'เลขไมล์ไม่ถูกต้อง', trip_not_found: 'ไม่พบรายการ', sales_only: 'บัญชีนี้ไม่ใช่พนักงานขาย จึงเริ่มเดินทางไม่ได้', only_draft_deletable: 'ลบได้เฉพาะร่างที่ยังไม่ส่งตรวจ', unsupported_image_type: 'ชนิดภาพไม่รองรับ',
-  image_too_large: 'ภาพใหญ่เกินไป', forbidden: 'ไม่มีสิทธิ์', start_missing: 'ยังไม่มีเลขไมล์เริ่มต้น',
+  image_too_large: 'ภาพใหญ่เกินไป', forbidden: 'ไม่มีสิทธิ์', start_missing: 'ยังไม่มีเลขไมล์เริ่มต้น', purpose_other_required: 'ต้องกรอกวัตถุประสงค์เมื่อเลือก "อื่น ๆ"', project_or_label_required: 'ต้องกรอกชื่อสถานที่',
 };
 
 function toast(msg) {
@@ -209,7 +210,7 @@ function fromServer(d) {
   return {
     id: t.id, trip_date: t.trip_date, status: t.status, start_odometer: t.start_odometer, end_odometer: t.end_odometer,
     actual_km: t.actual_km, approved_km: t.approved_km, amount_satang: t.amount_satang,
-    stops: d.stops.map((s) => ({ id: s.id, label: s.project_code ? `${s.project_code} · ${s.project_name}` : s.other_label, purpose: s.purpose_code, loc: s.loc_source || null, at: s.client_arrived_at || s.arrived_at })),
+    stops: d.stops.map((s) => ({ id: s.id, label: s.project_code ? `${s.project_code} · ${s.project_name}` : s.other_label, purpose: s.purpose_code, purposeOther: s.purpose_other || '', loc: s.loc_source || null, at: s.client_arrived_at || s.arrived_at })),
     photos: { start: d.photos.some((p) => p.kind === 'start'), end: d.photos.some((p) => p.kind === 'end') },
     approvals: d.approvals, sync: 'ok',
   };
@@ -293,6 +294,7 @@ function render() {
   if (name === 'start') { page = 'start'; renderStart(); }
   else if (name === 'trip' && S.trips[id]) { page = key; renderTrip(S.trips[id]); }
   else if (name === 'end' && S.trips[id]) { page = key; renderEnd(S.trips[id]); }
+  else if (name === 'help') { page = 'help'; renderHelp(); }
   else if (name === 'users' && S.session.user.role === 'admin') { page = 'users'; renderUsers(); }
   else if (name === 'projects' && S.session.user.role === 'admin') { page = 'projects'; renderProjects(); }
   else if (name === 'rates' && S.session.user.role === 'admin') { page = 'rates'; renderRates(); }
@@ -522,7 +524,7 @@ function renderRvTrip() {
     <div class="mut" style="margin-top:8px">จุดเริ่ม: ${gpsLink(t.start_lat, t.start_lng, '📍 เปิดแผนที่' + (t.start_acc != null ? ' (±' + t.start_acc + ' ม.)' : ''))} · จุดจบ: ${gpsLink(t.end_lat, t.end_lng, '📍 เปิดแผนที่' + (t.end_acc != null ? ' (±' + t.end_acc + ' ม.)' : ''))}</div>
     <div style="margin-top:8px">${flagChips(t.flags) || '<span class="mut">ไม่มีธงผิดปกติ</span>'}</div></div>
   <div class="card"><h2>ภาพเลขไมล์</h2>${ph('start', 'เริ่มต้น ')}${ph('end', 'สิ้นสุด ')}</div>
-  <div class="card"><h2>จุดแวะ (${stops.length})</h2>${stops.length ? `<ul class="list">${stops.map((s, i) => `<li><span class="num">${i + 1}</span><div class="sp"><b>${esc(s.project_code ? s.project_code + ' · ' + s.project_name : s.other_label)}</b><div class="mut">${PURPOSES[s.purpose_code] || ''} · ${fmtTime(s.client_arrived_at || s.arrived_at)}${s.is_backfilled ? ' · ย้อนหลัง' : ''}${s.lat != null ? ' · ' + gpsLink(s.lat, s.lng, '📍' + (s.loc_source === 'pin' ? 'หมุดที่ปัก' : 'GPS')) + (s.project_lat != null ? ' (ห่างโครงการ ' + fmtDist(hav({ lat: s.lat, lng: s.lng }, { lat: s.project_lat, lng: s.project_lng })) + ')' : '') : ''}</div></div></li>`).join('')}</ul>` : '<div class="mut">ไม่มีจุดแวะ</div>'}</div>
+  <div class="card"><h2>จุดแวะ (${stops.length})</h2>${stops.length ? `<ul class="list">${stops.map((s, i) => `<li><span class="num">${i + 1}</span><div class="sp"><b>${esc(s.project_code ? s.project_code + ' · ' + s.project_name : s.other_label)}</b><div class="mut">${esc(purposeText(s.purpose_code, s.purpose_other))} · ${fmtTime(s.client_arrived_at || s.arrived_at)}${s.is_backfilled ? ' · ย้อนหลัง' : ''}${s.lat != null ? ' · ' + gpsLink(s.lat, s.lng, '📍' + (s.loc_source === 'pin' ? 'หมุดที่ปัก' : 'GPS')) + (s.project_lat != null ? ' (ห่างโครงการ ' + fmtDist(hav({ lat: s.lat, lng: s.lng }, { lat: s.project_lat, lng: s.project_lng })) + ')' : '') : ''}</div></div></li>`).join('')}</ul>` : '<div class="mut">ไม่มีจุดแวะ</div>'}</div>
   ${approvals.length ? `<div class="card"><h2>ประวัติ</h2><ul class="list">${approvals.map((a) => `<li><div class="sp"><b>${{ adjust_km: 'ปรับ km', admin_approve: 'อนุมัติ', return: 'ส่งกลับ' }[a.action] || a.action}</b> · ${esc(a.actor_name)}<div class="mut">${a.action === 'adjust_km' ? kmf(a.from_km) + ' → ' + kmf(a.to_km) + ' กม. · ' : ''}${esc(a.reason || '')}</div></div></li>`).join('')}</ul></div>` : ''}
   ${can ? `<div class="card"><h2>ตัดสินใจ</h2><label class="f" for="rv_km">ระยะทางที่อนุมัติ (กม.) · ${baht(t.rate_satang_km)} ฿/กม.</label><input id="rv_km" type="number" inputmode="decimal" step="0.1" min="0" value="${km}">
     <label class="f" for="rv_reason">เหตุผล (จำเป็นถ้าปรับ km หรือส่งกลับ)</label><input id="rv_reason" type="text" maxlength="300">
@@ -592,17 +594,15 @@ document.addEventListener('change', async (e) => {
 /* เก็บ/คืนค่าที่ผู้ใช้กรอกในฟอร์มจุดแวะ เมื่อหน้าถูกวาดใหม่ (เช่น ซิงก์เสร็จ) */
 function snapForm() {
   const o = {};
-  for (const i of ['pfilter', 'proj', 'other', 'purpose', 'backtime']) { const e = document.getElementById(i); if (e) o[i] = e.value; }
+  for (const i of ['other', 'purpose', 'purposeother', 'backtime']) { const e = document.getElementById(i); if (e) o[i] = e.value; }
   const b = document.getElementById('back'); if (b) o.back = b.checked;
   return o;
 }
 function restoreForm(o) {
   if (!o) return;
-  const pf = document.getElementById('pfilter');
-  if (pf && o.pfilter) { pf.value = o.pfilter; pf.dispatchEvent(new Event('input')); }
-  for (const i of ['proj', 'other', 'purpose', 'backtime']) { const e = document.getElementById(i); if (e && o[i] !== undefined) e.value = o[i]; }
+  for (const i of ['other', 'purpose', 'purposeother', 'backtime']) { const e = document.getElementById(i); if (e && o[i] !== undefined) e.value = o[i]; }
   const b = document.getElementById('back'); if (b && o.back) { b.checked = true; b.dispatchEvent(new Event('change')); }
-  document.getElementById('proj')?.dispatchEvent(new Event('change'));
+  document.getElementById('purpose')?.dispatchEvent(new Event('change'));
 }
 
 function renderLogin() {
@@ -626,6 +626,33 @@ async function onCredential(resp) {
   } catch (e) { $('#loginerr').textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (' + API + ' : ' + (e && e.message || e) + ')'; }
 }
 
+function renderHelp() {
+  const role = S.session.user.role;
+  const step = (n, t, d) => `<li><span class="num">${n}</span><div class="sp"><b>${t}</b><div class="mut">${d}</div></div></li>`;
+  const sales = `<div class="card"><h2>การใช้งานประจำวัน (พนักงานขาย)</h2><ul class="list">
+    ${step(1, 'เริ่มเดินทาง', 'ก่อนออกรถ กด "เริ่มเดินทาง" ถ่ายภาพเลขไมล์ กรอกเลขไมล์ให้ตรงกับภาพ แล้วกดยืนยัน ระบบจะเก็บตำแหน่ง GPS เป็นจุดเริ่มต้น')}
+    ${step(2, 'ถึงแต่ละที่ ให้บันทึกจุดแวะ', 'พิมพ์ชื่อสถานที่ (ห้ามใส่ชื่อบุคคล) เลือกวัตถุประสงค์ ถ้าเลือก "อื่น ๆ" ต้องกรอกวัตถุประสงค์ แล้วกด "ถึงแล้ว บันทึกจุดนี้"')}
+    ${step(3, 'ลืมกดตอนถึง', 'ติ๊ก "ลืมกดตอนถึง" แล้วเลือกเวลาที่ถึงจริง รายการจะถูกทำเครื่องหมายว่าเพิ่มย้อนหลัง')}
+    ${step(4, 'สิ้นสุดวัน', 'เมื่อเลิกงาน กด "สิ้นสุดวัน" ถ่ายภาพเลขไมล์ กรอกเลขไมล์ แล้วกดยืนยัน กดอีกครั้งเพื่อส่งตรวจ ส่งแล้วแก้เองไม่ได้')}
+    ${step(5, 'ติดตามผล', 'ดูสถานะที่หน้าแรก ถ้า Admin ส่งกลับ จะมีเหตุผลแสดงไว้ ให้กด "ทำต่อ" แก้ไขแล้วส่งใหม่')}</ul></div>
+  <div class="card"><h2>ข้อควรรู้</h2><ul class="mut" style="margin:0;padding-left:20px;line-height:1.7">
+    <li>เปิดสิทธิ์ตำแหน่ง (GPS) ให้เบราว์เซอร์ เพื่อบันทึกตำแหน่งอัตโนมัติ ถ้า GPS ไม่ติด ปักหมุดเองได้ (ถ้าระบบเปิดให้ใช้)</li>
+    <li>ภาพเลขไมล์ต้องชัด และต้องถ่ายใหม่ทุกครั้ง ห้ามใช้ภาพซ้ำ</li>
+    <li>ไม่มีสัญญาณก็ใช้ได้ ข้อมูลจะค้างในเครื่องและส่งเองเมื่อมีเน็ต ป้าย "รอซิงก์" แสดงว่ายังไม่ได้ส่ง</li>
+    <li>ค่าเดินทางคิดจากระยะตามเลขไมล์ x อัตราต่อ กม. ที่ Admin กำหนด ระบบใช้ Google Maps เทียบระยะอ้างอิงเท่านั้น</li>
+    <li>ลบได้เฉพาะร่างที่ยังไม่ส่งตรวจ (ปุ่ม "ลบร่าง")</li>
+    <li>เข้าสู่ระบบครั้งเดียวอยู่ได้ 30 วัน ถ้าถูกเด้งออก ให้เข้าสู่ระบบใหม่ ข้อมูลที่ค้างอยู่ไม่หาย</li></ul></div>`;
+  const rev = `<div class="card"><h2>ตรวจและจ่าย (Admin / บัญชี)</h2><ul class="list">
+    ${step(1, 'ตรวจรายวัน', 'กด "ตรวจและจ่าย" เปิดรายการที่ส่งมา ดูภาพไมล์ จุดแวะ และธงผิดปกติ')}
+    ${step(2, 'อนุมัติหรือส่งกลับ', 'ถ้าปรับกิโลเมตร ต้องใส่เหตุผล ส่งกลับต้องระบุเหตุผลเสมอ')}
+    ${step(3, 'สรุปรายเดือนและจ่าย', 'เลือกเดือน ดูยอดต่อคน กดจ่ายเมื่อไม่มีรายการค้างตรวจ แล้วพิมพ์/บันทึกเป็น PDF ได้')}</ul></div>`;
+  const adm = `<div class="card"><h2>ตั้งค่า (Admin)</h2><ul class="mut" style="margin:0;padding-left:20px;line-height:1.7">
+    <li><b>จัดการผู้ใช้</b> เพิ่มอีเมลบริษัท กำหนดบทบาท เปิด/ปิดการใช้งาน</li>
+    <li><b>อัตราเบิกต่อ กม.</b> เปลี่ยนอัตราได้ มีผลกับทริปวันที่เริ่มใช้เป็นต้นไป</li>
+    <li><b>โครงการ / lead และ Google Maps</b> ตั้งพิกัดฐานและทดสอบการเชื่อมต่อ Google Maps</li></ul></div>`;
+  app.innerHTML = `${bar('คู่มือการใช้', '#/')}${sales}${['admin', 'accounting'].includes(role) ? rev : ''}${role === 'admin' ? adm : ''}`;
+}
+
 function renderHome() {
   const today = thaiToday(), month = today.slice(0, 7);
   const all = Object.values(S.trips).sort((a, b) => b.trip_date.localeCompare(a.trip_date));
@@ -636,7 +663,7 @@ function renderHome() {
   const srv = S.srvErr && S.pending ? `<div class="banner bad">เซิร์ฟเวอร์ตอบผิดพลาด (ระบบจะลองส่งใหม่): ${esc(S.srvErr)}</div>` : '';
   const fails = S.failures.map((f, i) => `<div class="banner bad">ส่งข้อมูลไม่สำเร็จ${f.date ? ' (' + fmtDate(f.date) + ')' : ''}: ${esc(f.msg)} <button class="ghost" data-act="dismiss" data-i="${i}">ปิด</button></div>`).join('');
   app.innerHTML = `${bar('เบิกค่าเดินทาง')}${srv}${fails}
-  <div class="row" style="margin-bottom:12px"><div class="sp"><b>${esc(S.session.user.name)}</b><div class="mut">${esc(S.session.user.email)}</div></div><button class="ghost" data-act="logout">ออก</button></div>
+  <div class="row" style="margin-bottom:12px"><div class="sp"><b>${esc(S.session.user.name)}</b><div class="mut">${esc(S.session.user.email)}</div></div><a href="#/help" class="btn sec" style="width:auto;min-height:40px;padding:8px 14px;text-decoration:none;font-size:14px;display:inline-grid;place-items:center">คู่มือ</a><button class="ghost" data-act="logout">ออก</button></div>
   ${isReviewer() ? '<a class="btn" href="#/review" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px">ตรวจและจ่าย</a>' : ''}
   ${S.session.user.role === 'admin' ? '<a class="btn sec" href="#/projects" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px">โครงการ / lead และ Google Maps (Admin)</a>' : ''}
   ${S.session.user.role === 'admin' ? '<a class="btn sec" href="#/rates" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px">อัตราเบิกต่อ กม. (Admin)</a>' : ''}
@@ -671,9 +698,8 @@ function renderEnd(t) {
 
 function renderTrip(t) {
   const editable = t.status === 'draft' || t.status === 'returned';
-  const stops = (t.stops || []).map((s, i) => `<li><span class="num">${i + 1}</span><div class="sp"><b>${esc(s.label)}</b><div class="mut">${PURPOSES[s.purpose] || ''} · ${fmtTime(s.at)}${s.loc ? ' · 📍' + (s.loc === 'pin' ? 'หมุด' : 'GPS') : ''}</div></div>${editable ? `<button class="danger" data-act="delstop" data-id="${t.id}" data-sid="${s.id}">ลบ</button>` : ''}</li>`).join('');
-  const opts = S.projects.map((p) => `<option value="${p.id}">${esc(p.code)} · ${esc(p.name)}</option>`).join('');
-  const before = !S.freshForm && app.dataset.page === 'trip/' + t.id && document.getElementById('proj') ? snapForm() : null;
+  const stops = (t.stops || []).map((s, i) => `<li><span class="num">${i + 1}</span><div class="sp"><b>${esc(s.label)}</b><div class="mut">${esc(purposeText(s.purpose, s.purposeOther))} · ${fmtTime(s.at)}${s.loc ? ' · 📍' + (s.loc === 'pin' ? 'หมุด' : 'GPS') : ''}</div></div>${editable ? `<button class="danger" data-act="delstop" data-id="${t.id}" data-sid="${s.id}">ลบ</button>` : ''}</li>`).join('');
+  const before = !S.freshForm && app.dataset.page === 'trip/' + t.id && document.getElementById('other') ? snapForm() : null;
   S.freshForm = false;
   const focusId = before ? document.activeElement?.id : null;
   const html = `${bar(fmtDate(t.trip_date), '#/')}
@@ -682,11 +708,10 @@ function renderTrip(t) {
   ${t.status === 'returned' ? `<div class="banner bad" style="margin:10px 0 0">${esc((t.approvals || []).filter((a) => a.action === 'return').pop()?.reason || 'Admin ส่งกลับให้แก้ไข')}</div>` : ''}</div>
   <div class="card"><h2>จุดแวะ (${(t.stops || []).length})</h2>${stops ? `<ul class="list">${stops}</ul>` : '<div class="mut">ยังไม่มีจุดแวะ</div>'}</div>
   ${editable ? `<div class="card"><h2>เพิ่มจุดแวะ</h2>
-    <input id="pfilter" type="text" placeholder="ค้นหาโครงการ/รหัส" data-act-input="filter">
-    <label class="f" for="proj">โครงการ / lead</label><select id="proj">${opts}<option value="">อื่น ๆ (พิมพ์เอง)</option></select>
-    <div id="otherwrap" style="display:none"><label class="f" for="other">ชื่อสถานที่ (ห้ามใส่ชื่อบุคคล)</label><input id="other" type="text" maxlength="60"></div>
+    <label class="f" for="other" style="margin-top:0">ชื่อสถานที่ <span style="color:var(--bad)">(ห้ามใส่ชื่อบุคคล)</span></label><input id="other" type="text" maxlength="60" placeholder="เช่น บริษัท ABC / โครงการ XYZ / ร้านวัสดุ" autocomplete="off">
     ${hasPicker() ? `<div style="margin:12px 0 0"><button class="sec" type="button" data-act="pinstop">📍 ปักหมุดเอง (แทน GPS)</button><div class="mut" style="margin-top:4px">${S.stopPin ? 'ใช้หมุดที่ปักไว้ ✓ <button class="ghost" type="button" data-act="clearpin">ล้าง</button>' : 'ถ้าไม่ปัก ระบบจะใช้ GPS ตอนกด "ถึงแล้ว"'}</div></div>` : ''}
     <label class="f" for="purpose">วัตถุประสงค์</label><select id="purpose">${Object.entries(PURPOSES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+    <div id="purposewrap" style="display:none"><label class="f" for="purposeother">ระบุวัตถุประสงค์</label><input id="purposeother" type="text" maxlength="80" placeholder="เช่น ตรวจงาน / รับเช็ค" autocomplete="off"></div>
     <label class="row" style="margin:12px 0"><input type="checkbox" id="back" style="width:20px;height:20px"> ลืมกดตอนถึง (เพิ่มย้อนหลัง)</label>
     <div id="backwrap" style="display:none;margin-bottom:12px"><label class="f" for="backtime">เวลาที่ถึงจริง</label><input id="backtime" type="time"></div>
     <button data-act="addstop" data-id="${t.id}">ถึงแล้ว บันทึกจุดนี้</button></div>
@@ -708,15 +733,10 @@ async function refreshOnOpen(id) {
   if (S.trips[id] && JSON.stringify(S.trips[id]) !== before && route().name === 'trip' && route().id === id) { await saveTrips(); renderTrip(S.trips[id]); }
 }
 function wireTripForm() {
-  const sel = $('#proj'), other = $('#otherwrap');
-  const sync = () => { other.style.display = sel.value === '' ? 'block' : 'none'; };
-  sel.addEventListener('change', sync); sync();
+  const pu = $('#purpose');
+  const sync = () => { $('#purposewrap').style.display = pu.value === 'other' ? 'block' : 'none'; };
+  pu.addEventListener('change', sync); sync();
   $('#back').addEventListener('change', (e) => { $('#backwrap').style.display = e.target.checked ? 'block' : 'none'; });
-  $('#pfilter').addEventListener('input', (e) => {
-    const q = e.target.value.trim().toLowerCase();
-    sel.innerHTML = S.projects.filter((p) => !q || (p.code + ' ' + p.name).toLowerCase().includes(q)).map((p) => `<option value="${p.id}">${esc(p.code)} · ${esc(p.name)}</option>`).join('') + '<option value="">อื่น ๆ (พิมพ์เอง)</option>';
-    sync();
-  });
 }
 
 /* ====== actions ====== */
@@ -877,11 +897,12 @@ const actions = {
 
   async addstop(el) {
     const id = el.dataset.id, t = S.trips[id];
-    const pid = $('#proj').value, other = $('#other')?.value.trim() || '';
-    const body = { id: uuid(), purpose_code: $('#purpose').value };
-    let label;
-    if (pid) { body.project_id = pid; const p = S.projects.find((x) => x.id === pid); label = `${p.code} · ${p.name}`; }
-    else { if (!other) return toast('พิมพ์ชื่อสถานที่'); body.other_label = other; label = other; }
+    const other = $('#other').value.trim();
+    if (!other) return toast('พิมพ์ชื่อสถานที่');
+    const body = { id: uuid(), purpose_code: $('#purpose').value, other_label: other };
+    const label = other;
+    let pOther = '';
+    if (body.purpose_code === 'other') { pOther = $('#purposeother').value.trim(); if (!pOther) return toast('กรอกวัตถุประสงค์'); body.purpose_other = pOther; }
     let at = new Date();
     if ($('#back').checked) {
       const tm = $('#backtime').value; if (!tm) return toast('เลือกเวลาที่ถึงจริง');
@@ -895,7 +916,7 @@ const actions = {
     el.disabled = false; el.textContent = orig;
     if (loc) { body.lat = loc.lat; body.lng = loc.lng; if (loc.acc != null) body.acc = loc.acc; body.source = loc.source; }
     S.stopPin = null;
-    t.stops = [...(t.stops || []), { id: body.id, label, purpose: body.purpose_code, at: body.client_arrived_at, loc: loc?.source || null }].sort((a, b) => a.at.localeCompare(b.at));
+    t.stops = [...(t.stops || []), { id: body.id, label, purpose: body.purpose_code, purposeOther: pOther, at: body.client_arrived_at, loc: loc?.source || null }].sort((a, b) => a.at.localeCompare(b.at));
     await saveTrips(); S.freshForm = true;                 // บันทึกสำเร็จแล้ว: วาดฟอร์มใหม่ให้ว่าง ไม่คืนค่าเดิม
     await enqueue(id, 'POST', `/trips/${id}/stops`, body); toast('บันทึกจุดแวะแล้ว'); render();
   },
