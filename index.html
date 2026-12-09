@@ -628,7 +628,7 @@ function renderHelp() {
     ${step(2, 'ถึงแต่ละที่ ให้บันทึกจุดแวะ', 'พิมพ์ชื่อสถานที่ (ห้ามใส่ชื่อบุคคล) เลือกวัตถุประสงค์ ถ้าเลือก "อื่น ๆ" ต้องกรอกวัตถุประสงค์ แล้วกด "ถึงแล้ว บันทึกจุดนี้"')}
     ${step(3, 'ลืมกดตอนถึง', 'ติ๊ก "ลืมกดตอนถึง" แล้วเลือกเวลาที่ถึงจริง รายการจะถูกทำเครื่องหมายว่าเพิ่มย้อนหลัง')}
     ${step(4, 'สิ้นสุดวัน', 'เมื่อเลิกงาน กด "สิ้นสุดวัน" ถ่ายภาพเลขไมล์ กรอกเลขไมล์ แล้วกดยืนยัน กดอีกครั้งเพื่อส่งตรวจ ส่งแล้วแก้เองไม่ได้')}
-    ${step(5, 'ติดตามผล', 'ดูสถานะที่หน้าแรก ถ้า Admin ส่งกลับ จะมีเหตุผลแสดงไว้ ให้กด "ทำต่อ" แก้ไขแล้วส่งใหม่')}</ul></div>
+    ${step(5, 'ติดตามผล', 'ดูสถานะที่หน้าแรก ถ้า Admin ส่งกลับ จะมีเหตุผลแสดงไว้ ให้กด "ทำต่อ" แก้จุดแวะด้วยปุ่ม "แก้" (แก้ได้เฉพาะตอนถูกส่งกลับ) กด "บันทึกการแก้ไข" แล้วกด "ส่งตรวจ" ถ้าต้องแก้เลขไมล์หรือภาพ ให้เลือก "แก้เลขไมล์/ภาพ แล้วสิ้นสุดวันใหม่"')}</ul></div>
   <div class="card"><h2>ข้อควรรู้</h2><ul class="mut" style="margin:0;padding-left:20px;line-height:1.7">
     <li>เปิดสิทธิ์ตำแหน่ง (GPS) ให้เบราว์เซอร์ เพื่อบันทึกตำแหน่งอัตโนมัติ ถ้า GPS ไม่ติด ปักหมุดเองได้ (ถ้าระบบเปิดให้ใช้)</li>
     <li>ภาพเลขไมล์ต้องชัด และต้องถ่ายใหม่ทุกครั้ง ห้ามใช้ภาพซ้ำ</li>
@@ -692,12 +692,12 @@ function renderEnd(t) {
 function renderTrip(t) {
   const editable = t.status === 'draft' || t.status === 'returned';
   const stops = (t.stops || []).map((s, i) => {
-    if (editable && S.editStop === s.id) return `<li style="display:block"><div class="row"><span class="num">${i + 1}</span><b>แก้ไขจุดแวะ</b></div>
+    if (t.status === 'returned' && S.editStop === s.id) return `<li style="display:block"><div class="row"><span class="num">${i + 1}</span><b>แก้ไขจุดแวะ</b></div>
       <label class="f" for="es_place">ชื่อสถานที่ <span style="color:var(--bad)">(ห้ามใส่ชื่อบุคคล)</span></label><input id="es_place" type="text" maxlength="60" value="${esc(s.label)}">
       <label class="f" for="es_purpose">วัตถุประสงค์</label><select id="es_purpose">${Object.entries(PURPOSES).map(([k, v]) => `<option value="${k}"${k === s.purpose ? ' selected' : ''}>${v}</option>`).join('')}</select>
       <div id="es_otherwrap" style="display:${s.purpose === 'other' ? 'block' : 'none'}"><label class="f" for="es_other">ระบุวัตถุประสงค์</label><input id="es_other" type="text" maxlength="80" value="${esc(s.purposeOther || '')}"></div>
-      <div class="grid2" style="margin-top:14px"><button class="sec" data-act="canceledit">ยกเลิก</button><button data-act="savestop" data-id="${t.id}" data-sid="${s.id}">บันทึก</button></div></li>`;
-    return `<li><span class="num">${i + 1}</span><div class="sp"><b>${esc(s.label)}</b><div class="mut">${esc(purposeText(s.purpose, s.purposeOther))} · ${fmtTime(s.at)}${s.loc ? ' · 📍' + (s.loc === 'pin' ? 'หมุด' : 'GPS') : ''}</div></div>${editable ? `<button class="ghost" data-act="editstop" data-sid="${s.id}">แก้</button><button class="danger" data-act="delstop" data-id="${t.id}" data-sid="${s.id}">ลบ</button>` : ''}</li>`;
+      <div class="grid2" style="margin-top:14px"><button class="sec" data-act="canceledit">ยกเลิก</button><button data-act="savestop" data-id="${t.id}" data-sid="${s.id}">บันทึกการแก้ไข</button></div></li>`;
+    return `<li><span class="num">${i + 1}</span><div class="sp"><b>${esc(s.label)}</b><div class="mut">${esc(purposeText(s.purpose, s.purposeOther))} · ${fmtTime(s.at)}${s.loc ? ' · 📍' + (s.loc === 'pin' ? 'หมุด' : 'GPS') : ''}</div></div>${editable ? `${t.status === 'returned' ? `<button class="ghost" data-act="editstop" data-sid="${s.id}">แก้</button>` : ''}<button class="danger" data-act="delstop" data-id="${t.id}" data-sid="${s.id}">ลบ</button>` : ''}</li>`;
   }).join('');
   const before = !S.freshForm && app.dataset.page === 'trip/' + t.id && document.getElementById('other') ? snapForm() : null;
   S.freshForm = false;
@@ -715,7 +715,8 @@ function renderTrip(t) {
     <label class="row" style="margin:12px 0"><input type="checkbox" id="back" style="width:20px;height:20px"> ลืมกดตอนถึง (เพิ่มย้อนหลัง)</label>
     <div id="backwrap" style="display:none;margin-bottom:12px"><label class="f" for="backtime">เวลาที่ถึงจริง</label><input id="backtime" type="time"></div>
     <button data-act="addstop" data-id="${t.id}">ถึงแล้ว บันทึกจุดนี้</button></div>
-  <button class="sec" data-act="toend" data-id="${t.id}" style="min-height:56px">สิ้นสุดวัน</button>` : ''}
+  ${t.status === 'returned' ? `<button data-act="resubmit" data-id="${t.id}" style="min-height:56px;margin-bottom:10px">ส่งตรวจ</button>
+  <button class="sec" data-act="toend" data-id="${t.id}">แก้เลขไมล์/ภาพ แล้วสิ้นสุดวันใหม่</button>` : `<button class="sec" data-act="toend" data-id="${t.id}" style="min-height:56px">สิ้นสุดวัน</button>`}` : ''}
   ${t.status === 'draft' ? `<div style="text-align:center;margin-top:14px"><button class="danger" data-act="deltrip" data-id="${t.id}">ลบร่างนี้</button></div>` : ''}`;
   if (!(before && app.dataset.sig === html)) {              // ถ้าเนื้อหาไม่เปลี่ยน ไม่ต้องวาดใหม่ (กันโฟกัส/คีย์บอร์ดหลุด)
     app.innerHTML = html; app.dataset.sig = html;
@@ -922,6 +923,16 @@ const actions = {
     await enqueue(id, 'POST', `/trips/${id}/stops`, body); toast('บันทึกจุดแวะแล้ว'); render();
   },
 
+  async resubmit(el) {
+    const t = S.trips[el.dataset.id];
+    if (S.editStop) return toast('กด "บันทึกการแก้ไข" หรือ "ยกเลิก" ก่อน');
+    if (el.dataset.armed !== '1') { el.dataset.armed = '1'; el.textContent = 'แตะอีกครั้งเพื่อส่งตรวจ (แก้เองไม่ได้)'; toast('แตะปุ่มอีกครั้งเพื่อยืนยันส่งตรวจ'); return; }
+    el.disabled = true;
+    t.status = 'submitted'; t.sync = 'pending';
+    await saveTrips();
+    await obAdd({ tripId: t.id, method: 'POST', path: `/trips/${t.id}/end`, kind: 'json', body: { end_odometer: t.end_odometer } });
+    await refreshPending(); go('#/'); flush();
+  },
   editstop(el) { S.editStop = el.dataset.sid; render(); },
   canceledit() { S.editStop = null; render(); },
   async savestop(el) {
