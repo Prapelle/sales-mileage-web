@@ -691,7 +691,14 @@ function renderEnd(t) {
 
 function renderTrip(t) {
   const editable = t.status === 'draft' || t.status === 'returned';
-  const stops = (t.stops || []).map((s, i) => `<li><span class="num">${i + 1}</span><div class="sp"><b>${esc(s.label)}</b><div class="mut">${esc(purposeText(s.purpose, s.purposeOther))} · ${fmtTime(s.at)}${s.loc ? ' · 📍' + (s.loc === 'pin' ? 'หมุด' : 'GPS') : ''}</div></div>${editable ? `<button class="danger" data-act="delstop" data-id="${t.id}" data-sid="${s.id}">ลบ</button>` : ''}</li>`).join('');
+  const stops = (t.stops || []).map((s, i) => {
+    if (editable && S.editStop === s.id) return `<li style="display:block"><div class="row"><span class="num">${i + 1}</span><b>แก้ไขจุดแวะ</b></div>
+      <label class="f" for="es_place">ชื่อสถานที่ <span style="color:var(--bad)">(ห้ามใส่ชื่อบุคคล)</span></label><input id="es_place" type="text" maxlength="60" value="${esc(s.label)}">
+      <label class="f" for="es_purpose">วัตถุประสงค์</label><select id="es_purpose">${Object.entries(PURPOSES).map(([k, v]) => `<option value="${k}"${k === s.purpose ? ' selected' : ''}>${v}</option>`).join('')}</select>
+      <div id="es_otherwrap" style="display:${s.purpose === 'other' ? 'block' : 'none'}"><label class="f" for="es_other">ระบุวัตถุประสงค์</label><input id="es_other" type="text" maxlength="80" value="${esc(s.purposeOther || '')}"></div>
+      <div class="grid2" style="margin-top:14px"><button class="sec" data-act="canceledit">ยกเลิก</button><button data-act="savestop" data-id="${t.id}" data-sid="${s.id}">บันทึก</button></div></li>`;
+    return `<li><span class="num">${i + 1}</span><div class="sp"><b>${esc(s.label)}</b><div class="mut">${esc(purposeText(s.purpose, s.purposeOther))} · ${fmtTime(s.at)}${s.loc ? ' · 📍' + (s.loc === 'pin' ? 'หมุด' : 'GPS') : ''}</div></div>${editable ? `<button class="ghost" data-act="editstop" data-sid="${s.id}">แก้</button><button class="danger" data-act="delstop" data-id="${t.id}" data-sid="${s.id}">ลบ</button>` : ''}</li>`;
+  }).join('');
   const before = !S.freshForm && app.dataset.page === 'trip/' + t.id && document.getElementById('other') ? snapForm() : null;
   S.freshForm = false;
   const focusId = before ? document.activeElement?.id : null;
@@ -729,6 +736,7 @@ function wireTripForm() {
   const pu = $('#purpose');
   const sync = () => { $('#purposewrap').style.display = pu.value === 'other' ? 'block' : 'none'; };
   pu.addEventListener('change', sync); sync();
+  $('#es_purpose')?.addEventListener('change', (e) => { $('#es_otherwrap').style.display = e.target.value === 'other' ? 'block' : 'none'; });
   $('#back').addEventListener('change', (e) => { $('#backwrap').style.display = e.target.checked ? 'block' : 'none'; });
 }
 
@@ -912,6 +920,20 @@ const actions = {
     t.stops = [...(t.stops || []), { id: body.id, label, purpose: body.purpose_code, purposeOther: pOther, at: body.client_arrived_at, loc: loc?.source || null }].sort((a, b) => a.at.localeCompare(b.at));
     await saveTrips(); S.freshForm = true;                 // บันทึกสำเร็จแล้ว: วาดฟอร์มใหม่ให้ว่าง ไม่คืนค่าเดิม
     await enqueue(id, 'POST', `/trips/${id}/stops`, body); toast('บันทึกจุดแวะแล้ว'); render();
+  },
+
+  editstop(el) { S.editStop = el.dataset.sid; render(); },
+  canceledit() { S.editStop = null; render(); },
+  async savestop(el) {
+    const t = S.trips[el.dataset.id], st = t.stops.find((x) => x.id === el.dataset.sid);
+    const place = $('#es_place').value.trim(), purpose = $('#es_purpose').value, pOther = $('#es_other').value.trim();
+    if (!place) return toast('พิมพ์ชื่อสถานที่');
+    if (purpose === 'other' && !pOther) return toast('กรอกวัตถุประสงค์');
+    const body = { purpose_code: purpose };
+    if (purpose === 'other') body.purpose_other = pOther;
+    if (place !== st.label) body.other_label = place;
+    st.label = place; st.purpose = purpose; st.purposeOther = purpose === 'other' ? pOther : '';
+    S.editStop = null; await saveTrips(); await enqueue(t.id, 'PUT', `/trips/${t.id}/stops/${st.id}`, body); toast('แก้ไขจุดแวะแล้ว'); render();
   },
 
   async delstop(el) {
