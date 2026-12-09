@@ -46,7 +46,7 @@ input.odo:focus{box-shadow:0 0 0 3px rgba(11,107,94,.35)}
 .num{width:28px;height:28px;border-radius:50%;background:var(--tint);color:var(--acc2);display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
 .banner{border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px}
 .banner.warn{background:#fdecc8;color:#6b3a06}.banner.bad{background:#fbe0dd;color:#7a1a14}
-#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--dial);color:#fff;padding:12px 18px;border-radius:99px;font-size:14px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--dial);color:#fff;padding:12px 18px;border-radius:99px;font-size:14px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
 #toast.on{opacity:1}
 .center{text-align:center;padding-top:14vh}
 .center h1{font-size:28px;margin:0 0 8px;letter-spacing:-.4px}
@@ -54,7 +54,16 @@ input.odo:focus{box-shadow:0 0 0 3px rgba(11,107,94,.35)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .kpi h2{font-size:14px;color:var(--mut);font-weight:500;margin-bottom:4px}.kpi .big{font-size:26px}
 input.odo{-moz-appearance:textfield;appearance:textfield}input.odo::-webkit-outer-spin-button,input.odo::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-button[data-act=startday]{min-height:64px!important;font-size:19px!important;border-radius:18px;box-shadow:0 6px 16px -6px rgba(11,107,94,.55)}
+#app:has(.dock){padding-bottom:calc(124px + env(safe-area-inset-bottom))}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:28px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 62%,rgba(238,242,239,0))}
+.dock>div{max-width:520px;margin:0 auto;display:grid;gap:8px}
+.dock button{min-height:58px;font-size:18px;border-radius:16px;box-shadow:0 8px 20px -8px rgba(11,107,94,.6)}
+.dock button.sec{box-shadow:none;background:#fff;color:var(--acc2);border:1.5px solid var(--acc)}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{width:auto;min-height:46px;padding:8px 16px;background:#fff;color:var(--ink);border:1.5px solid var(--line);font-weight:500;border-radius:99px}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:650}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.menu a{display:grid;place-items:center;min-height:52px;border-radius:14px;background:var(--card);color:var(--acc2);font-weight:600;text-decoration:none;text-align:center;padding:8px}
+.menu a.main{grid-column:1/-1;background:var(--acc);color:#fff}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th,.tbl td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -304,6 +313,7 @@ function render() {
 }
 
 
+const dock = (html) => `<div class="dock"><div>${html}</div></div>`;
 const isReviewer = () => ['admin', 'accounting'].includes(S.session?.user.role);
 const FLAGS = { no_stops: 'ไม่มีจุดแวะ', backfilled_stop: 'เพิ่มจุดย้อนหลัง', stop_without_coords: 'จุดแวะไม่มีพิกัด', no_base: 'ไม่มีฐานที่อยู่', maps_unavailable: 'Maps ไม่พร้อม', maps_partial: 'Maps คำนวณบางส่วน', over_maps: 'เกินระยะ Maps', under_maps: 'ต่ำกว่า Maps มาก', odo_regress: 'ไมล์ย้อนจากวันก่อน', odo_gap_prev_day: 'ไมล์ไม่ต่อจากวันก่อน', duplicate_photo: 'ภาพซ้ำ', same_photo_start_end: 'ภาพเริ่ม=จบ', gps_missing: 'ไม่มี GPS เริ่ม/จบ', stop_far_from_project: 'GPS จุดแวะห่างโครงการ' };
 const REV_ERR = { reason_required: 'ต้องใส่เหตุผล', not_submitted: 'ทริปนี้ไม่ได้อยู่ในสถานะรอตรวจแล้ว', invalid_km: 'ระยะทางไม่ถูกต้อง', already_paid: 'จ่ายเดือนนี้ให้คนนี้ไปแล้ว', trips_pending_review: 'ยังมีทริปรอตรวจ/ส่งกลับของคนนี้ในเดือนนี้', nothing_to_pay: 'ไม่มีทริปที่อนุมัติรอจ่าย', rate_missing: 'ไม่พบอัตราเบิกของทริปนี้' };
@@ -658,17 +668,15 @@ function renderHome() {
   const fails = S.failures.map((f, i) => `<div class="banner bad">ส่งข้อมูลไม่สำเร็จ${f.date ? ' (' + fmtDate(f.date) + ')' : ''}: ${esc(f.msg)} <button class="ghost" data-act="dismiss" data-i="${i}">ปิด</button></div>`).join('');
   app.innerHTML = `${bar('เบิกค่าเดินทาง')}${srv}${fails}
   <div class="row" style="margin-bottom:12px"><div class="sp"><b>${esc(S.session.user.name)}</b><div class="mut">${esc(S.session.user.email)}</div></div><a href="#/help" class="btn sec" style="width:auto;min-height:40px;padding:8px 14px;text-decoration:none;font-size:14px;display:inline-grid;place-items:center">คู่มือ</a><button class="ghost" data-act="logout">ออก</button></div>
-  ${isReviewer() ? '<a class="btn" href="#/review" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px">ตรวจและจ่าย</a>' : ''}
-    ${S.session.user.role === 'admin' ? '<a class="btn sec" href="#/rates" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px">อัตราเบิกต่อ กม. (Admin)</a>' : ''}
-  ${S.session.user.role === 'admin' ? '<a class="btn sec" href="#/users" style="display:block;text-align:center;text-decoration:none;margin-bottom:12px">จัดการผู้ใช้ (Admin)</a>' : ''}
-  <div class="grid2" style="margin-bottom:12px"><div class="card kpi" style="margin:0"><h2>ระยะทางเดือนนี้</h2><div class="big">${kmf(sumKm)} <span class="mut">กม.</span></div></div>
-  <div class="card kpi" style="margin:0"><h2>ยอดเบิกเดือนนี้</h2><div class="big">${baht(sumAmt)} <span class="mut">฿</span></div></div></div>
+  ${isReviewer() || S.session.user.role === 'admin' ? `<nav class="menu">${isReviewer() ? '<a class="main" href="#/review">ตรวจและจ่าย</a>' : ''}${S.session.user.role === 'admin' ? '<a href="#/rates">อัตราต่อ กม.</a><a href="#/users">ผู้ใช้</a>' : ''}</nav>` : ''}
   ${open.map((t) => `<div class="card"><div class="row"><b>${fmtDate(t.trip_date)}</b>${chip(t.status)}<span class="sp"></span></div>
     <div class="mut" style="margin:6px 0 10px">เริ่ม ${t.start_odometer?.toLocaleString('th-TH') ?? '-'} · จุดแวะ ${t.stops?.length ?? 0}</div>
     ${t.status === 'returned' ? `<div class="banner bad">${esc((t.approvals || []).filter((a) => a.action === 'return').pop()?.reason || 'Admin ส่งกลับให้แก้ไข')}</div>` : ''}
     <button data-act="open" data-id="${t.id}">ทำต่อ</button>${t.status === 'draft' ? `<div style="text-align:center;margin-top:6px"><button class="danger" data-act="deltrip" data-id="${t.id}">ลบร่าง</button></div>` : ''}</div>`).join('')}
-  ${todayTrip || S.session.user.role !== 'sales' ? '' : `<button data-act="startday" style="margin-bottom:14px;font-size:18px;min-height:56px">เริ่มเดินทาง</button>`}
-  <div class="card"><h2>ประวัติ</h2>${all.length ? `<ul class="list">${all.map((t) => `<li><a href="#/trip/${t.id}"><div class="sp"><b>${fmtDate(t.trip_date)}</b><div class="mut">${t.actual_km != null ? kmf(t.approved_km ?? t.actual_km) + ' กม. · ' + baht(t.amount_satang) + ' ฿' : 'ยังไม่สรุป'}</div></div>${chip(t.status)}${t.sync === 'pending' ? '<span class="chip warn">รอซิงก์</span>' : ''}</a></li>`).join('')}</ul>` : '<div class="mut">ยังไม่มีรายการ</div>'}</div>`;
+  <div class="grid2" style="margin-bottom:12px"><div class="card kpi" style="margin:0"><h2>ระยะทางเดือนนี้</h2><div class="big">${kmf(sumKm)} <span class="mut">กม.</span></div></div>
+  <div class="card kpi" style="margin:0"><h2>ยอดเบิกเดือนนี้</h2><div class="big">${baht(sumAmt)} <span class="mut">฿</span></div></div></div>
+  <div class="card"><h2>ประวัติ</h2>${all.length ? `<ul class="list">${all.map((t) => `<li><a href="#/trip/${t.id}"><div class="sp"><b>${fmtDate(t.trip_date)}</b><div class="mut">${t.actual_km != null ? kmf(t.approved_km ?? t.actual_km) + ' กม. · ' + baht(t.amount_satang) + ' ฿' : 'ยังไม่สรุป'}</div></div>${chip(t.status)}${t.sync === 'pending' ? '<span class="chip warn">รอซิงก์</span>' : ''}</a></li>`).join('')}</ul>` : '<div class="mut">ยังไม่มีรายการ</div>'}</div>
+  ${todayTrip || S.session.user.role !== 'sales' ? '' : dock('<button data-act="startday">เริ่มเดินทาง</button>')}`;
 }
 
 function renderStart() {
@@ -676,7 +684,7 @@ function renderStart() {
   <div class="card"><h2>1. ถ่ายภาพเลขไมล์</h2><label class="photo" id="photobox"><span>แตะเพื่อถ่ายภาพ</span><input type="file" accept="image/*" capture="environment" data-photo></label>
   <label class="f" for="odo">2. เลขไมล์ที่เห็นในภาพ (กม.)</label><input id="odo" class="odo" type="number" inputmode="numeric" min="0" placeholder="0"></div>
   <div class="mut" id="gpsbox" style="margin:-4px 2px 12px">📍 เมื่อถ่ายภาพ ระบบจะบันทึกตำแหน่ง GPS เป็นจุดเริ่มต้นของวัน</div>
-  <button data-act="dostart">ยืนยันและเริ่มเดินทาง</button>`;
+  ${dock('<button data-act="dostart">ยืนยันและเริ่มเดินทาง</button>')}`;
 }
 
 function renderEnd(t) {
@@ -686,7 +694,7 @@ function renderEnd(t) {
   <label class="f" for="odo">2. เลขไมล์ที่เห็นในภาพ (กม.)</label><input id="odo" class="odo" type="number" inputmode="numeric" min="0" placeholder="0" oninput="$('#dist').textContent=this.value?(Number(this.value)-${t.start_odometer}).toLocaleString('th-TH')+' กม.':'-'">
   <div class="mut" style="margin-top:8px">ระยะทางวันนี้: <b id="dist">-</b></div></div>
   <div class="mut" id="gpsbox" style="margin:-4px 2px 12px">📍 เมื่อถ่ายภาพ ระบบจะบันทึกตำแหน่ง GPS เป็นจุดสิ้นสุดของวัน</div>
-  <button data-act="doend" data-id="${t.id}">ยืนยันและส่งตรวจ</button>`;
+  ${dock(`<button data-act="doend" data-id="${t.id}">ยืนยันและส่งตรวจ</button>`)}`;
 }
 
 function renderTrip(t) {
@@ -710,13 +718,12 @@ function renderTrip(t) {
   ${editable ? `<div class="card"><h2>เพิ่มจุดแวะ</h2>
     <label class="f" for="other" style="margin-top:0">ชื่อสถานที่ <span style="color:var(--bad)">(ห้ามใส่ชื่อบุคคล)</span></label><input id="other" type="text" maxlength="60" placeholder="เช่น บริษัท ABC / โครงการ XYZ / ร้านวัสดุ" autocomplete="off">
     ${hasPicker() ? `<div style="margin:12px 0 0"><button class="sec" type="button" data-act="pinstop">📍 ปักหมุดเอง (แทน GPS)</button><div class="mut" style="margin-top:4px">${S.stopPin ? 'ใช้หมุดที่ปักไว้ ✓ <button class="ghost" type="button" data-act="clearpin">ล้าง</button>' : 'ถ้าไม่ปัก ระบบจะใช้ GPS ตอนกด "ถึงแล้ว"'}</div></div>` : ''}
-    <label class="f" for="purpose">วัตถุประสงค์</label><select id="purpose">${Object.entries(PURPOSES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+    <label class="f" for="purpose">วัตถุประสงค์</label><input type="hidden" id="purpose" value="visit"><div class="seg" id="purposechips">${Object.entries(PURPOSES).map(([k, v]) => `<button type="button" data-act="pickpurpose" data-v="${k}"${k === 'visit' ? ' class="on"' : ''}>${v}</button>`).join('')}</div>
     <div id="purposewrap" style="display:none"><label class="f" for="purposeother">ระบุวัตถุประสงค์</label><input id="purposeother" type="text" maxlength="80" placeholder="เช่น ตรวจงาน / รับเช็ค" autocomplete="off"></div>
     <label class="row" style="margin:12px 0"><input type="checkbox" id="back" style="width:20px;height:20px"> ลืมกดตอนถึง (เพิ่มย้อนหลัง)</label>
     <div id="backwrap" style="display:none;margin-bottom:12px"><label class="f" for="backtime">เวลาที่ถึงจริง</label><input id="backtime" type="time"></div>
     <button data-act="addstop" data-id="${t.id}">ถึงแล้ว บันทึกจุดนี้</button></div>
-  ${t.status === 'returned' ? `<button data-act="resubmit" data-id="${t.id}" style="min-height:56px;margin-bottom:10px">ส่งตรวจ</button>
-  <button class="sec" data-act="toend" data-id="${t.id}">แก้เลขไมล์/ภาพ แล้วสิ้นสุดวันใหม่</button>` : `<button class="sec" data-act="toend" data-id="${t.id}" style="min-height:56px">สิ้นสุดวัน</button>`}` : ''}
+  ${t.status === 'returned' ? `<button class="ghost" data-act="toend" data-id="${t.id}" style="display:block;margin:4px auto">แก้เลขไมล์/ภาพ แล้วสิ้นสุดวันใหม่</button>${dock(`<button data-act="resubmit" data-id="${t.id}">ส่งตรวจ</button>`)}` : dock(`<button class="sec" data-act="toend" data-id="${t.id}">สิ้นสุดวัน</button>`)}` : ''}
   ${t.status === 'draft' ? `<div style="text-align:center;margin-top:14px"><button class="danger" data-act="deltrip" data-id="${t.id}">ลบร่างนี้</button></div>` : ''}`;
   if (!(before && app.dataset.sig === html)) {              // ถ้าเนื้อหาไม่เปลี่ยน ไม่ต้องวาดใหม่ (กันโฟกัส/คีย์บอร์ดหลุด)
     app.innerHTML = html; app.dataset.sig = html;
@@ -735,7 +742,7 @@ async function refreshOnOpen(id) {
 }
 function wireTripForm() {
   const pu = $('#purpose');
-  const sync = () => { $('#purposewrap').style.display = pu.value === 'other' ? 'block' : 'none'; };
+  const sync = () => { $('#purposewrap').style.display = pu.value === 'other' ? 'block' : 'none'; document.querySelectorAll('#purposechips button').forEach((b) => b.classList.toggle('on', b.dataset.v === pu.value)); };
   pu.addEventListener('change', sync); sync();
   $('#es_purpose')?.addEventListener('change', (e) => { $('#es_otherwrap').style.display = e.target.value === 'other' ? 'block' : 'none'; });
   $('#back').addEventListener('change', (e) => { $('#backwrap').style.display = e.target.checked ? 'block' : 'none'; });
@@ -933,6 +940,7 @@ const actions = {
     await obAdd({ tripId: t.id, method: 'POST', path: `/trips/${t.id}/end`, kind: 'json', body: { end_odometer: t.end_odometer } });
     await refreshPending(); go('#/'); flush();
   },
+  pickpurpose(el) { const pu = $('#purpose'); pu.value = el.dataset.v; pu.dispatchEvent(new Event('change')); },
   editstop(el) { S.editStop = el.dataset.sid; render(); },
   canceledit() { S.editStop = null; render(); },
   async savestop(el) {
